@@ -3,7 +3,7 @@ import rospy
 import cv2
 import numpy as np
 import pandas as pd
-import os
+import rospkg
 # MORAI 전용 메시지 임포트
 from morai_msgs.msg import CtrlCmd
 from nav_msgs.msg import Odometry
@@ -12,10 +12,11 @@ from tf.transformations import euler_from_quaternion
 class DataCollector:
     def __init__(self):
         rospy.init_node('data_collector')
+        rospack =  rospkg.RosPack()
 
         # 1. 경로 설정 (반드시 본인의 절대경로로 수정하세요!)(docker ros::pkg_path)
-        self.csv_path = "/home/user/catkin_ws/src/data/global_path.csv"
-        self.save_dir = "/home/user/catkin_ws/src/follower/dataset/"
+        self.csv_path = rospack.get_path("waypoint_follower") + "/global_path.csv"
+        self.save_dir = rospack.get_path("waypoint_follower") + "/dataset/"
         self.img_dir = os.path.join(self.save_dir, "images")
         
         if not os.path.exists(self.img_dir):

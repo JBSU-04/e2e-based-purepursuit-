@@ -146,6 +146,7 @@ private:
 	ros::Subscriber vision_sub_;
 	ros::Subscriber state_sub_;
 	ros::Subscriber imu_sub_;
+	ros::Subscriber vision_model_;
 
 	ros::Subscriber line_sub_;
 	ros::Subscriber vertical_sub_;
@@ -160,6 +161,8 @@ private:
     // ***************************************************** ##MORAI##
 	morai_msgs::CtrlCmd ackermann_msg_;
 	// *****************************************************
+    ros::Publisher pp_steer_pub;
+	std_msgs::Float32 vision_msg;
 
 	waypoint_maker::State lane_number_msg_;
 	vector<geometry_msgs::PoseStamped> traffic_stop_;
@@ -228,12 +231,15 @@ private:
 	double cur_steer;
     double camera_angle_;
 	double lidar_angle_;
+	double vision_steering;
+	bool model_state;
+	
 
 	void initSetup() 
 	{   
 
 	    ros::Time::init();
-
+        pp_steer_pub = nh_.advertise<std_msgs::Float32>("/steer", 1); 
 		// *********************************************************************************** ##MORAI##
 		ackermann_pub_ = nh_.advertise<morai_msgs::CtrlCmd>("/ctrl_cmd", 1); 
         // *********************************************************************************** 
@@ -246,6 +252,8 @@ private:
         odom_sub_ = nh_.subscribe("/odometry/filtered", 1, &WaypointFollower::OdomCallback, this); 
 		// ********************************************************************************************* ##MORAI topic:"/odometry/filtered"###
 
+		vision_model_= nh_.subscribe("vision_steering", 1, &WaypointFollower::ModelCallback, this); // vision model sub(vision_steer)
+	 
 		lane_sub_ = nh_.subscribe("final_waypoints", 1, &WaypointFollower::LaneCallback, this);
 		state_sub_ = nh_.subscribe("gps_state",1,&WaypointFollower::StateCallback,this);
 		vision_sub_ = nh_.subscribe("/vision_check", 10, &WaypointFollower::TrafficSignCallback,this);
@@ -333,6 +341,8 @@ private:
 		cur_steer = .0;
     	camera_angle_ = .0;
 		lidar_angle_ = .0;
+		model_state = false;
+
         // *********************************************************************##TURTLEBOT3##
 		// cmd_vel.linear.x = spd_state_;
 		// cmd_vel.angular.z = calcSteeringAngle();
@@ -374,11 +384,16 @@ private:
 	}
 // for Jeong Min
 
+	void ModelCallback(const std_msgs::Float32::ConstPtr &vision_msg)
+	{
+		vision_steering = vision_msg->data;
+	}
+
 	void OdomCallback(const nav_msgs::Odometry::ConstPtr &odom_msg) // 현위치 파악, 시간차 계산(nsec 나노초)
 	{
 		// ************************************************************************************************** ##TURTLEBOT3##
         // cur_pose_.pose = odom_msg->pose.pose;
-    
+		
     	// tf::Quaternion q(
         // odom_msg->pose.pose.orientation.x,
         // odom_msg->pose.pose.orientation.y,
@@ -405,6 +420,11 @@ private:
 	    ex_time_ = cur_pose_.header.stamp.nsec; // 다음 callback을 위해 값 저장
 	    ex_x_ = cur_pose_.pose.position.x; 
         ex_y_ = cur_pose_.pose.position.y;
+		model_state = false;
+
+		if (odom_msg->pose.covariance[0] > 0.5) { 
+    	model_state = true; // 오차가 너무 커서 믿을 수 없음
+		}
 		// ***************************************************************************************************
 	}
 

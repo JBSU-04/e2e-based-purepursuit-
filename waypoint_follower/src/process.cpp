@@ -93,11 +93,16 @@ void WaypointFollower::process()
 		if(!static_flag){ // !static
 		    speed_ = PID(speed_, cur_speed_); // pid 제어로 속도 반영
 			ROS_INFO("[Process] Calling calcSteeringAngle..."); // BUG
-			cur_steer = calcSteeringAngle(); // 조향각 반영
+			
+			if(!model_state){
+				cur_steer = calcSteeringAngle(); // 조향각 반영
+			}else{
+				cur_steer = vision_steering; // model steering
+			}
 		}
 
-
-
+		vision_msg.data = cur_steer;
+		pp_steer_pub.publish(vision_msg);
         //*********************************************************************** ##MORAI##
 		//가속구간
 		ackermann_msg_.longlCmdType = 2; 
